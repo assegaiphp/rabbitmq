@@ -24,7 +24,7 @@ For commit and pull request conventions in this repo, see:
 
 ## Installation
 
-The planned `1.2` adapter line accompanies AssegaiPHP `0.11`. After the coordinated releases are published, install it with Composer:
+The `1.2` adapter line supports AssegaiPHP Common `0.10.1` and `0.11`. Install it with Composer:
 
 ```bash
 $ composer require "assegaiphp/rabbitmq:~1.2.0" --with-all-dependencies
@@ -34,7 +34,7 @@ $ composer require "assegaiphp/rabbitmq:~1.2.0" --with-all-dependencies
 
 | RabbitMQ package | AssegaiPHP Common |
 | --- | --- |
-| `1.2.x` (planned) | `^0.10.1 \|\| ~0.11.0` |
+| `1.2.x` | `^0.10.1 \|\| ~0.11.0` |
 | `1.1.2` | `^0.10.1` |
 | `1.1.1` | `^0.10.1` |
 | `1.1.0` | `^0.10.0` |
@@ -43,7 +43,7 @@ $ composer require "assegaiphp/rabbitmq:~1.2.0" --with-all-dependencies
 
 Upgrade this package and its coordinated first-party dependencies together when moving between AssegaiPHP release lines.
 
-Adapter `1.2` retains Common `^0.10.1` compatibility and adds the planned `~0.11.0` line. Its `1.2.0` release is part of the coordinated framework `0.11` release; applications may retain their supported Common `0.10` requirements. For a framework `0.11` migration, the recommended stack uses Core `~0.11.1` and Console `~0.11.1`. See the [planned 1.2.0 upgrade notes](docs/releases/1.2.0.md).
+Adapter `1.2` accepts Common `^0.10.1 || ~0.11.0`. Applications may retain their supported Common `0.10` requirements. For a framework `0.11` migration, the recommended stack uses Core `~0.11.1` and Console `~0.11.1`. See the [1.2.1 upgrade notes](docs/releases/1.2.1.md).
 
 ## Configuration
 
@@ -174,6 +174,12 @@ $ assegai queue:work rabbitmq.notifications --once
 ```
 
 If multiple processors target the same queue, use `--processor` to select one. See the [AssegaiPHP queue guide](https://assegaiphp.com/guide/advanced-topics/queues-and-background-jobs) for application-level worker guidance.
+
+## Subclassing the driver
+
+Override the protected `getChannel()` method to supply an AMQP channel. It connects lazily and reuses the active transport. Override `createConnection()` when only connection creation needs customization.
+
+Since 1.2.1, `channel()` is deprecated in favor of `getChannel()`. Existing calls and subclass overrides of `channel()` remain supported through 1.3.x; removal is scheduled for 1.4.0. Migrate overrides and `parent::channel()` calls together to `getChannel()` and `parent::getChannel()`.
 
 ## Testing
 

@@ -122,7 +122,7 @@ class RabbitMQQueue implements QueueInterface
     $callbackSucceeded = false;
 
     try {
-      $message = $this->channel()->basic_get($this->name, $this->noAcknowledgement);
+      $message = $this->getChannel()->basic_get($this->name, $this->noAcknowledgement);
 
       if (!$message instanceof AMQPMessage) {
         return new RabbitMQQueueProcessResult();
@@ -149,7 +149,7 @@ class RabbitMQQueue implements QueueInterface
         job: $job,
       );
     } catch (Throwable $throwable) {
-      $errors = [$this->queueException('Queue processing failed.', $throwable)];
+      $errors = [$this->createQueueException('Queue processing failed.', $throwable)];
 
       if ($message instanceof AMQPMessage && !$this->noAcknowledgement && !$callbackSucceeded) {
         try {
@@ -159,7 +159,7 @@ class RabbitMQQueue implements QueueInterface
             $this->recordDeliveryRemoved();
           }
         } catch (Throwable $settlementError) {
-          $errors[] = $this->queueException('Failed to reject RabbitMQ delivery.', $settlementError);
+          $errors[] = $this->createQueueException('Failed to reject RabbitMQ delivery.', $settlementError);
         }
       }
 
@@ -179,15 +179,15 @@ class RabbitMQQueue implements QueueInterface
         'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
       ];
 
-      if ($this->option($options, 'debug', false)) {
+      if ($this->getOption($options, 'debug', false)) {
         $this->logger->debug("Adding job to queue '$this->name': " . json_encode($job));
       }
 
       $message = new AMQPMessage($this->jobCodec->encode($job), $messageProperties);
-      $this->channel()->basic_publish($message, $this->exchangeName, $this->routingKey ?? $this->name);
+      $this->getChannel()->basic_publish($message, $this->exchangeName, $this->routingKey ?? $this->name);
       $this->totalJobs++;
     } catch (Throwable $throwable) {
-      throw $this->queueException('Failed to add RabbitMQ job.', $throwable);
+      throw $this->createQueueException('Failed to add RabbitMQ job.', $throwable);
     }
   }
 
@@ -259,9 +259,19 @@ class RabbitMQQueue implements QueueInterface
    *
    * @throws QueueException
    */
+  protected function getChannel(): AMQPChannel
+  {
+    // Preserve existing subclass overrides during the deprecation period.
+    return $this->channel();
+  }
+
+  /**
+   * @deprecated 1.2.1 Use getChannel(); scheduled for removal in 1.4.0.
+   * @throws QueueException
+   */
   protected function channel(): AMQPChannel
   {
-    if ($this->transportIsOpen() && $this->channel instanceof AMQPChannel) {
+    if ($this->isTransportOpen() && $this->channel instanceof AMQPChannel) {
       return $this->channel;
     }
 
@@ -293,7 +303,7 @@ class RabbitMQQueue implements QueueInterface
       return $this->channel = $channel;
     } catch (Throwable $throwable) {
       $this->closeTransport($channel, $connection);
-      throw $this->queueException('Failed to connect to RabbitMQ.', $throwable);
+      throw $this->createQueueException('Failed to connect to RabbitMQ.', $throwable);
     }
   }
 
@@ -308,7 +318,7 @@ class RabbitMQQueue implements QueueInterface
     );
   }
 
-  private function transportIsOpen(): bool
+  private function isTransportOpen(): bool
   {
     try {
       return $this->channel?->is_open() === true
@@ -335,7 +345,7 @@ class RabbitMQQueue implements QueueInterface
     }
   }
 
-  private function queueException(string $message, Throwable $throwable): QueueException
+  private function createQueueException(string $message, Throwable $throwable): QueueException
   {
     if ($throwable instanceof QueueException) {
       return $throwable;
@@ -349,7 +359,7 @@ class RabbitMQQueue implements QueueInterface
     $this->totalJobs = max(0, $this->totalJobs - 1);
   }
 
-  private function option(object|array|null $options, string $name, mixed $default): mixed
+  private function getOption(object|array|null $options, string $name, mixed $default): mixed
   {
     if (is_array($options)) {
       return $options[$name] ?? $default;

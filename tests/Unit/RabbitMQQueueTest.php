@@ -14,6 +14,38 @@ use Psr\Log\NullLogger;
 
 final class RabbitMQQueueTest extends TestCase
 {
+  public function testBothChannelNamesReturnTheCachedTransport(): void
+  {
+    $connection = $this->getMockBuilder(AMQPStreamConnection::class)
+      ->disableOriginalConstructor()->onlyMethods(['isConnected', 'close'])->getMock();
+    $connection->method('isConnected')->willReturn(true);
+    $channel = $this->getMockBuilder(AMQPChannel::class)
+      ->disableOriginalConstructor()->onlyMethods(['is_open', 'close'])->getMock();
+    $channel->method('is_open')->willReturn(true);
+    $queue = new RabbitMQQueue('emails');
+    (new \ReflectionProperty(RabbitMQQueue::class, 'connection'))->setValue($queue, $connection);
+    (new \ReflectionProperty(RabbitMQQueue::class, 'channel'))->setValue($queue, $channel);
+
+    foreach (['getChannel', 'channel'] as $method) {
+      self::assertSame($channel, (new \ReflectionMethod(RabbitMQQueue::class, $method))->invoke($queue));
+    }
+  }
+
+  public function testPublishingStillUsesLegacySubclassChannelOverrides(): void
+  {
+    $channel = $this->getMockBuilder(AMQPChannel::class)
+      ->disableOriginalConstructor()->onlyMethods(['basic_publish'])->getMock();
+    $channel->expects($this->once())->method('basic_publish')
+      ->with($this->isInstanceOf(AMQPMessage::class), '', 'emails');
+    $queue = $this->getMockBuilder(RabbitMQQueue::class)
+      ->setConstructorArgs(['emails'])->onlyMethods(['channel'])->getMock();
+    $queue->expects($this->once())->method('channel')->willReturn($channel);
+
+    $queue->add(new RabbitMQTestJob('send'));
+
+    self::assertSame(1, $queue->getTotalJobs());
+  }
+
   public function testConstructionDefersConnectionAndFailedAttemptsCanRetry(): void
   {
     $queue = new FailingConnectionRabbitMQQueue('emails');
@@ -298,7 +330,7 @@ final class TestRabbitMQQueue extends RabbitMQQueue
     $this->totalJobs = $totalJobs;
   }
 
-  protected function channel(): AMQPChannel
+  protected function getChannel(): AMQPChannel
   {
     return $this->channel ?? throw new \LogicException('Test channel was not primed.');
   }
