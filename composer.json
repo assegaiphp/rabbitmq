@@ -16,8 +16,9 @@
   ],
   "require": {
     "php": ">=8.4",
-    "assegaiphp/common": "^0.10.1 || ~0.11.0",
-    "php-amqplib/php-amqplib": "^3.7"
+    "assegaiphp/common": "~0.11.4",
+    "php-amqplib/php-amqplib": "^3.7",
+    "phpseclib/phpseclib": "^3.0.60"
   },
   "require-dev": {
     "phpunit/phpunit": "^11.5"
